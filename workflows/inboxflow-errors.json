@@ -1,0 +1,151 @@
+{
+  "id": "InboxFlowErrors1",
+  "name": "InboxFlow: workflow errors",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Workflow errors\nSet as the error workflow of the other two. Any failed production run (service down after retries, a send refused, a bad credential) becomes an alert in the review page. Swap the HTTP node for Slack or email if you prefer.",
+        "height": 150,
+        "width": 900,
+        "color": "3"
+      },
+      "id": "4a4ff728-e658-5966-947c-8762f3ac42dc",
+      "name": "Note: errors",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "8eea648b-32a9-53b7-9cd6-02c277055daf",
+      "name": "When a workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a19e5721-51c4-5643-85f4-245c7d5db7c3",
+              "name": "serviceUrl",
+              "value": "http://inboxflow-service:8000",
+              "type": "string"
+            },
+            {
+              "id": "c9476b55-a231-56ae-bcd5-9ce5a4224d09",
+              "name": "serviceToken",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "b0461b90-0f3c-5965-9118-64f7e3bc3cbb",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').item.json.serviceUrl }}/api/alerts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $('Settings').item.json.serviceToken ? 'Bearer ' + $('Settings').item.json.serviceToken : '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ kind: 'workflow_error', title: 'n8n workflow failed: ' + $json.workflow.name, message_id: '', detail: { workflow: $json.workflow.name, node: $json.execution.lastNodeExecuted, error: $json.execution.error?.message || '', execution_url: $json.execution.url || '' } }) }}"
+      },
+      "id": "607d0eb5-f42c-52a0-bb49-779b86e44160",
+      "name": "Alert: workflow error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#automation-alerts",
+          "mode": "name"
+        },
+        "text": "=:x: n8n workflow *{{ $json.workflow.name }}* failed at {{ $json.execution.lastNodeExecuted }}: {{ $json.execution.error?.message }}\n{{ $json.execution.url }}",
+        "otherOptions": {}
+      },
+      "id": "5f6bcebe-a526-595e-987b-ac19a8bccfa3",
+      "name": "Slack: workflow error (optional)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        440
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "When a workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Alert: workflow error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack: workflow error (optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

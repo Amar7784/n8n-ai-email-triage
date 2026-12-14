@@ -1,0 +1,353 @@
+{
+  "id": "InboxFlowSender1",
+  "name": "InboxFlow: send approved reply",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Send approved reply\nCalled by the service when a person approves a draft. The webhook only carries the draft id: this workflow **re-reads the draft from the queue** and sends only if it is still `approved`, using the approved text. A forged call can't send anything.\n\n`sendMode` = `demo` records the message in the service's outbox. Set it to `gmail` and enable **Reply in Gmail thread** to send for real.",
+        "height": 150,
+        "width": 1640,
+        "color": "6"
+      },
+      "id": "a67f65bf-f7e9-55bd-a4ff-3e952c85e32c",
+      "name": "Note: send",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inboxflow/send-approved",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "1763456a-33f5-5dbb-9930-f89854c6e271",
+      "name": "Approved reply webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        340
+      ],
+      "webhookId": "2d7e4f90-3b6a-4c8e-9d1f-6a5b4c3d2e10"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a19e5721-51c4-5643-85f4-245c7d5db7c3",
+              "name": "serviceUrl",
+              "value": "http://inboxflow-service:8000",
+              "type": "string"
+            },
+            {
+              "id": "c9476b55-a231-56ae-bcd5-9ce5a4224d09",
+              "name": "serviceToken",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "827e9e8f-2ce5-5727-bff0-d12f5673788b",
+              "name": "sendMode",
+              "value": "demo",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "b0461b90-0f3c-5965-9118-64f7e3bc3cbb",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').item.json.serviceUrl }}/api/drafts/{{ encodeURIComponent($json.body.draft_id) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $('Settings').item.json.serviceToken ? 'Bearer ' + $('Settings').item.json.serviceToken : '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "99a6ef64-aeab-520e-9fe5-827165465c30",
+      "name": "Fetch approved draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        340
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e1586f87-81ad-51e6-9b09-53fc91bd41ba",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "approved",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7386b617-d636-59a4-bbf6-4f954dc7c870",
+      "name": "Still approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dc4a0b3e-f61f-51b3-9c88-fd617d07365c",
+              "leftValue": "={{ $('Settings').item.json.sendMode }}",
+              "rightValue": "gmail",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "78658ca3-dc72-5d5b-8aa7-617a1ba2add6",
+      "name": "Gmail mode?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Fetch approved draft').item.json.message_id }}",
+        "emailType": "text",
+        "message": "={{ $('Fetch approved draft').item.json.reply }}",
+        "options": {}
+      },
+      "id": "cb6e054d-8d80-5908-bdab-318823887cad",
+      "name": "Reply in Gmail thread",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1140,
+        240
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').item.json.serviceUrl }}/api/outbox",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $('Settings').item.json.serviceToken ? 'Bearer ' + $('Settings').item.json.serviceToken : '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ draft_id: $('Fetch approved draft').item.json.id, to: $('Fetch approved draft').item.json.to, subject: $('Fetch approved draft').item.json.subject, body: $('Fetch approved draft').item.json.reply, sent_by: 'gmail', provider_message_id: $json.id || '' }) }}"
+      },
+      "id": "edf3f300-b5ac-50cc-b4c3-8b91fff05ad2",
+      "name": "Record Gmail send",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').item.json.serviceUrl }}/api/outbox",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $('Settings').item.json.serviceToken ? 'Bearer ' + $('Settings').item.json.serviceToken : '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ draft_id: $json.id, to: $json.to, subject: $json.subject, body: $json.reply, sent_by: 'n8n-demo-sender' }) }}"
+      },
+      "id": "a876df4b-6159-5163-8eb4-9b4c17bfd952",
+      "name": "Record in demo outbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'Draft ' + $json.id + ' is ' + $json.status + ', not approved. Nothing was sent.' }}"
+      },
+      "id": "d1631732-cdee-5cb9-9d18-59a5f9b0fe59",
+      "name": "Refuse: not approved",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        900,
+        540
+      ]
+    }
+  ],
+  "connections": {
+    "Approved reply webhook": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Fetch approved draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch approved draft": {
+      "main": [
+        [
+          {
+            "node": "Still approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still approved?": {
+      "main": [
+        [
+          {
+            "node": "Gmail mode?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse: not approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail mode?": {
+      "main": [
+        [
+          {
+            "node": "Reply in Gmail thread",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record in demo outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply in Gmail thread": {
+      "main": [
+        [
+          {
+            "node": "Record Gmail send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "InboxFlowErrors1"
+  },
+  "pinData": {},
+  "tags": []
+}
