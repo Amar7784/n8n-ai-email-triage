@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InboxFlow: review queue</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">&#9993;</span> InboxFlow</div>
+    <p class="tagline">n8n reads the inbox, AI sorts each email and drafts a reply. Nothing is sent until a person approves it here.</p>
+
+    <div class="stats" id="stats"></div>
+
+    <nav class="tabs" id="tabs">
+      <button data-tab="pending" class="active">Waiting for review</button>
+      <button data-tab="approved">Approved</button>
+      <button data-tab="sent">Sent</button>
+      <button data-tab="rejected">Rejected</button>
+      <button data-tab="alerts">Alerts</button>
+    </nav>
+
+    <ul id="list" class="list"><li class="muted">Loading…</li></ul>
+
+    <label class="small muted reviewer">Reviewing as
+      <input id="reviewer" value="Jordan (support lead)" maxlength="100">
+    </label>
+    <label class="small muted reviewer" id="tokenRow" hidden>API token
+      <input id="token" type="password" autocomplete="off">
+    </label>
+    <p class="muted small" id="provider"></p>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="empty">
+      <h1>Nothing selected</h1>
+      <p class="muted">Run the n8n workflow (or <code>python scripts/send_samples.py</code>) and the drafts appear on the left, the most urgent first.</p>
+    </div>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
