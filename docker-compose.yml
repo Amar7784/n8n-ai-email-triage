@@ -1,0 +1,54 @@
+# InboxFlow: n8n + the Python triage service.
+#   cp .env.example .env      (optional: pick a model provider)
+#   docker compose up --build
+# n8n editor: http://localhost:5678   review page: http://localhost:8000
+
+services:
+  inboxflow-service:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SEND_WEBHOOK_URL: http://n8n:5678/webhook/inboxflow/send-approved
+    ports:
+      - "8000:8000"
+    volumes:
+      - inboxflow-state:/srv/data/state
+
+  # One-off job: loads the three workflows into n8n and publishes them, then exits.
+  n8n-import:
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-2.50.11}
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - >
+        n8n import:workflow --separate --input=/workflows &&
+        n8n publish:workflow --id=InboxFlowErrors1 &&
+        n8n publish:workflow --id=InboxFlowSender1 &&
+        n8n publish:workflow --id=InboxFlowTriage1
+    environment: &n8n-env
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-UTC}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_SECURE_COOKIE: "false"
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./workflows:/workflows:ro
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-2.50.11}
+    depends_on:
+      n8n-import:
+        condition: service_completed_successfully
+      inboxflow-service:
+        condition: service_healthy
+    environment: *n8n-env
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+
+volumes:
+  n8n-data:
+  inboxflow-state:
