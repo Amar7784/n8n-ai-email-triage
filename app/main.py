@@ -13,11 +13,11 @@ from functools import lru_cache
 from pathlib import Path
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .auth import check_auth
+from .auth import check_auth, from_another_site
 from .config import Settings, get_settings
 from .schemas import AlertRequest, ApproveRequest, Email, OutboxRequest, QueueRequest, RejectRequest, TriageResult
 from .store import Conflict, NotFound, Store
@@ -42,6 +42,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.middleware("http")
+async def refuse_other_sites(request: Request, call_next):
+    if from_another_site(request):
+        return JSONResponse({"detail": "requests from other websites are not allowed"}, status_code=403)
+    return await call_next(request)
 
 
 @lru_cache

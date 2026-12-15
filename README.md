@@ -4,7 +4,7 @@
 
 An **n8n workflow** that reads incoming support email, has an **AI model sort each message** (category, urgency, sentiment, order numbers) and **draft a reply**, then **routes it**: routine questions get a draft for review, urgent or risky ones **alert the team**, spam and out-of-office replies are dropped, and phishing becomes a **security alert**. **Nothing is sent automatically.** Every draft waits on a review page, and only a person's approval starts the send workflow, which checks the approval again before anything goes out.
 
-Built with **n8n** (webhook, Gmail and IMAP triggers, Switch routing, retries, an error workflow) and a small **FastAPI** service for the AI step, guardrails and the approval queue. Works with **OpenAI**, any OpenAI-compatible API, or **Anthropic**, and runs **offline with no API key** by default. Ships with 62 tests, a workflow checker, Docker Compose and a recorded run.
+Built with **n8n** (webhook, Gmail and IMAP triggers, Switch routing, retries, an error workflow) and a small **FastAPI** service for the AI step, guardrails and the approval queue. Works with **OpenAI**, any OpenAI-compatible API, or **Anthropic**, and runs **offline with no API key** by default. Ships with 71 tests, a workflow checker, Docker Compose and a recorded run.
 
 ![The triage workflow after a real run: 16 emails in, 9 replies drafted, 4 escalated, 2 ignored, 1 phishing alert](docs/screenshots/n8n-triage-run.png)
 
@@ -144,13 +144,13 @@ IMAP works the same way with **IMAP: new email**. For Slack alerts, add a Slack 
 | `POST /api/alerts`, `GET /api/alerts` | Team, security and error alerts |
 | `GET /api/health`, `GET /api/stats` | Health check, counts |
 
-Interactive docs at http://localhost:8000/docs.
+Interactive docs at http://localhost:8000/docs. Changes sent by a browser from any other website get a 403, with or without a token; n8n, curl and scripts are not affected.
 
 ## Tests
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                                  # 62 tests, no network, no API key
+pytest                                  # 71 tests, no network, no API key
 python scripts/validate_workflows.py    # static checks on the workflow files
 ruff check .
 ```
@@ -159,7 +159,7 @@ ruff check .
 - **Model path (10):** OpenAI-compatible and Anthropic requests and responses with the provider faked; JSON in code fences; bad JSON, unknown labels and outages fall back and escalate; a draft that promises money is replaced; phishing overrides the model.
 - **API (17):** queue de-duplication and order, approve with edit and hand-off, failed hand-off and retry, reject, outbox only for approved text and recipient, bearer token, saved state.
 - **Workflows (9):** the shipped workflows pass, and each check catches a broken copy: a missing node, a node reference that doesn't exist, an enabled Gmail node, attached credentials or a secret, a send that skips the approval check, a send node in the triage flow, sample emails out of sync, an unknown error workflow, a duplicate webhook path.
-- **Access (5):** the service refuses to start without a real token when `REQUIRE_AUTH` is on, and Docker is closed by default.
+- **Access (14):** the service refuses to start without a real token when `REQUIRE_AUTH` is on, Docker is closed by default, and other websites can't change anything through a reviewer's browser.
 
 ## Sample data
 
