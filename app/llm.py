@@ -7,6 +7,7 @@ OPENAI_BASE_URL.
 
 import json
 import re
+
 import httpx
 from pydantic import ValidationError
 

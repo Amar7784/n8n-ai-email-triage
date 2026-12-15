@@ -1,5 +1,7 @@
 # InboxFlow: AI email triage in n8n, with human approval
 
+[![CI](https://github.com/Amar7784/n8n-ai-email-triage/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Amar7784/n8n-ai-email-triage/actions/workflows/ci.yml)
+
 An **n8n workflow** that reads incoming support email, has an **AI model sort each message** (category, urgency, sentiment, order numbers) and **draft a reply**, then **routes it**: routine questions get a draft for review, urgent or risky ones **alert the team**, spam and out-of-office replies are dropped, and phishing becomes a **security alert**. **Nothing is sent automatically.** Every draft waits on a review page, and only a person's approval starts the send workflow, which checks the approval again before anything goes out.
 
 Built with **n8n** (webhook, Gmail and IMAP triggers, Switch routing, retries, an error workflow) and a small **FastAPI** service for the AI step, guardrails and the approval queue. Works with **OpenAI**, any OpenAI-compatible API, or **Anthropic**, and runs **offline with no API key** by default. Ships with 57 tests, a workflow checker, Docker Compose and a recorded run.
@@ -72,24 +74,27 @@ flowchart LR
 ## Quick start (Docker)
 
 ```bash
-cp .env.example .env          # optional: pick a model provider and add a key
+git clone https://github.com/Amar7784/n8n-ai-email-triage.git
+cd n8n-ai-email-triage
 docker compose up --build
 ```
 
-Compose starts the service, loads and publishes the three workflows in n8n, then starts n8n.
+Compose starts the service, loads and publishes the three workflows in n8n, then starts n8n. It runs offline with the mock model; to use a real one, run `cp .env.example .env` first and add a provider and key.
 
 1. Open the n8n editor at http://localhost:5678 and create the local owner account.
-2. Send the sample emails through the webhook: `python scripts/send_samples.py` (standard library only). Or open **InboxFlow: email triage** and run it from **Run sample emails**.
+2. Send the sample emails through the webhook: `python3 scripts/send_samples.py` (standard library only). Or open **InboxFlow: email triage** and run it from **Run sample emails**.
 3. Open the review page at http://localhost:8000, then edit, approve or reject drafts. Approved replies show under **Sent**, and each run is visible in n8n under **Executions**.
 
 ## Run without Docker
 
+Requires Python 3.10+ and, for n8n 2.x, Node 24+. From the repo folder:
+
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
+python3 -m venv .venv && source .venv/bin/activate   # Windows: py -m venv .venv, then .venv\Scripts\activate
+pip install -r requirements.txt
 SEND_WEBHOOK_URL=http://localhost:5678/webhook/inboxflow/send-approved uvicorn app.main:app --port 8000
 
-# in another terminal (n8n 2.x needs Node 24 or newer)
+# in another terminal
 npx n8n import:workflow --separate --input=workflows
 npx n8n publish:workflow --id=InboxFlowErrors1
 npx n8n publish:workflow --id=InboxFlowSender1
@@ -140,8 +145,10 @@ Interactive docs at http://localhost:8000/docs.
 ## Tests
 
 ```bash
+pip install -r requirements-dev.txt
 pytest                                  # 57 tests, no network, no API key
 python scripts/validate_workflows.py    # static checks on the workflow files
+ruff check .
 ```
 
 - **Triage (21):** all 16 sample emails get the expected category, urgency and route; unseen wording; phishing look-alikes; every draft guardrail.
