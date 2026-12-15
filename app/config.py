@@ -34,6 +34,8 @@ class Settings(BaseSettings):
 
     # Optional bearer token for the /api routes. Empty means no auth (fine on a private Docker network).
     service_token: str = ""
+    # Refuse to start without a real token. The Docker image turns this on.
+    require_auth: bool = False
 
     # When a reviewer approves a draft, the service POSTs it here: the n8n "Send approved reply" webhook.
     # Empty means approved drafts just wait in the queue as "approved".

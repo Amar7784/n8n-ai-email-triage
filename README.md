@@ -4,7 +4,7 @@
 
 An **n8n workflow** that reads incoming support email, has an **AI model sort each message** (category, urgency, sentiment, order numbers) and **draft a reply**, then **routes it**: routine questions get a draft for review, urgent or risky ones **alert the team**, spam and out-of-office replies are dropped, and phishing becomes a **security alert**. **Nothing is sent automatically.** Every draft waits on a review page, and only a person's approval starts the send workflow, which checks the approval again before anything goes out.
 
-Built with **n8n** (webhook, Gmail and IMAP triggers, Switch routing, retries, an error workflow) and a small **FastAPI** service for the AI step, guardrails and the approval queue. Works with **OpenAI**, any OpenAI-compatible API, or **Anthropic**, and runs **offline with no API key** by default. Ships with 57 tests, a workflow checker, Docker Compose and a recorded run.
+Built with **n8n** (webhook, Gmail and IMAP triggers, Switch routing, retries, an error workflow) and a small **FastAPI** service for the AI step, guardrails and the approval queue. Works with **OpenAI**, any OpenAI-compatible API, or **Anthropic**, and runs **offline with no API key** by default. Ships with 62 tests, a workflow checker, Docker Compose and a recorded run.
 
 ![The triage workflow after a real run: 16 emails in, 9 replies drafted, 4 escalated, 2 ignored, 1 phishing alert](docs/screenshots/n8n-triage-run.png)
 
@@ -81,6 +81,8 @@ docker compose up --build
 
 Compose starts the service, loads and publishes the three workflows in n8n, then starts n8n. It runs offline with the mock model; to use a real one, run `cp .env.example .env` first and add a provider and key.
 
+Both ports are published on `127.0.0.1` only, so nobody else on your network can read the queue, approve a reply or claim the n8n owner account.
+
 1. Open the n8n editor at http://localhost:5678 and create the local owner account.
 2. Send the sample emails through the webhook: `python3 scripts/send_samples.py` (standard library only). Or open **InboxFlow: email triage** and run it from **Run sample emails**.
 3. Open the review page at http://localhost:8000, then edit, approve or reject drafts. Approved replies show under **Sent**, and each run is visible in n8n under **Executions**.
@@ -113,16 +115,18 @@ Then change **serviceUrl** in each workflow's **Settings** node to `http://local
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | | Anthropic Messages API |
 | `COMPANY_NAME`, `SUPPORT_SIGNATURE` | Kestrel Outdoor Co. | Used in drafts |
 | `ALLOWED_LINK_DOMAINS` | `kestreloutdoor.example` | Drafts linking anywhere else go to a person |
-| `SERVICE_TOKEN` | empty | Require `Authorization: Bearer` on the API; put the same value in each workflow's **serviceToken** |
+| `SERVICE_TOKEN` | empty | 32+ random characters. Require `Authorization: Bearer` on the API; put the same value in each workflow's **serviceToken** |
+| `REQUIRE_AUTH` | `false`; `true` in the Docker image | Refuse to start without a `SERVICE_TOKEN`. Compose turns it off because it only listens on localhost |
 | `SEND_WEBHOOK_URL` | empty | n8n send webhook. Empty means approving only marks the draft approved |
 
 Company facts the model may use (return window, shipping times, who approves refunds) are in `data/policies.md`.
 
 ### Going live with Gmail
 
-1. In n8n, add a Gmail credential.
-2. Triage workflow: enable **Gmail: new email** (and disable the webhook if you like). Optionally enable **Save as Gmail draft** so drafts also appear in Gmail.
-3. Send workflow: set **sendMode** to `gmail` in its **Settings** node and enable **Reply in Gmail thread**. The reply goes into the original thread and is recorded with Gmail's message id.
+1. Set `SERVICE_TOKEN` and the same **serviceToken** in each workflow: whoever can call the service can approve replies.
+2. In n8n, add a Gmail credential.
+3. Triage workflow: enable **Gmail: new email** (and disable the webhook if you like). Optionally enable **Save as Gmail draft** so drafts also appear in Gmail.
+4. Send workflow: set **sendMode** to `gmail` in its **Settings** node and enable **Reply in Gmail thread**. The reply goes into the original thread and is recorded with Gmail's message id.
 
 IMAP works the same way with **IMAP: new email**. For Slack alerts, add a Slack credential and enable the Slack nodes.
 
@@ -146,7 +150,7 @@ Interactive docs at http://localhost:8000/docs.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                                  # 57 tests, no network, no API key
+pytest                                  # 62 tests, no network, no API key
 python scripts/validate_workflows.py    # static checks on the workflow files
 ruff check .
 ```
@@ -155,6 +159,7 @@ ruff check .
 - **Model path (10):** OpenAI-compatible and Anthropic requests and responses with the provider faked; JSON in code fences; bad JSON, unknown labels and outages fall back and escalate; a draft that promises money is replaced; phishing overrides the model.
 - **API (17):** queue de-duplication and order, approve with edit and hand-off, failed hand-off and retry, reject, outbox only for approved text and recipient, bearer token, saved state.
 - **Workflows (9):** the shipped workflows pass, and each check catches a broken copy: a missing node, a node reference that doesn't exist, an enabled Gmail node, attached credentials or a secret, a send that skips the approval check, a send node in the triage flow, sample emails out of sync, an unknown error workflow, a duplicate webhook path.
+- **Access (5):** the service refuses to start without a real token when `REQUIRE_AUTH` is on, and Docker is closed by default.
 
 ## Sample data
 

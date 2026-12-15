@@ -8,6 +8,7 @@ approval queue a person works from.
 import json
 import logging
 import secrets
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from .auth import check_auth
 from .config import Settings, get_settings
 from .schemas import AlertRequest, ApproveRequest, Email, OutboxRequest, QueueRequest, RejectRequest, TriageResult
 from .store import Conflict, NotFound, Store
@@ -26,10 +28,18 @@ log = logging.getLogger("inboxflow")
 
 STATIC = Path(__file__).parent / "static"
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    check_auth(get_settings())
+    yield
+
+
 app = FastAPI(
     title="InboxFlow triage service",
     version="1.0.0",
     description="AI email triage, guardrails and a human approval queue, called from n8n.",
+    lifespan=lifespan,
 )
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

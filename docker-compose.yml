@@ -10,9 +10,10 @@ services:
       - path: .env
         required: false
     environment:
+      REQUIRE_AUTH: "false"   # safe while the port below is localhost only
       SEND_WEBHOOK_URL: http://n8n:5678/webhook/inboxflow/send-approved
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"   # this computer only; use a token before opening it up
     volumes:
       - inboxflow-state:/srv/data/state
 
@@ -45,7 +46,7 @@ services:
         condition: service_healthy
     environment: *n8n-env
     ports:
-      - "5678:5678"
+      - "127.0.0.1:5678:5678"   # this computer only
     volumes:
       - n8n-data:/home/node/.n8n
 
