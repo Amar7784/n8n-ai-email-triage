@@ -4,7 +4,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Send approved reply\nCalled by the service when a person approves a draft. The webhook only carries the draft id: this workflow **re-reads the draft from the queue** and sends only if it is still `approved`, using the approved text. A forged call can't send anything.\n\n`sendMode` = `demo` records the message in the service's outbox. Set it to `gmail` and enable **Reply in Gmail thread** to send for real.",
+        "content": "## Send approved reply\nCalled by the service when a person approves a draft. The webhook only carries the draft id: this workflow **re-reads the draft from the queue** and sends only if it is still `approved`, using the approved text. A forged call can't send anything.\n\n`sendMode` = `demo` records the message in the service's outbox. Set it to `gmail` and enable **Reply in Gmail thread** to send for real.\n\nSet **webhookToken** in **Settings** to the service's `WEBHOOK_TOKEN`, so only the service can call this webhook.",
         "height": 150,
         "width": 1640,
         "color": "6"
@@ -56,6 +56,12 @@
               "name": "sendMode",
               "value": "demo",
               "type": "string"
+            },
+            {
+              "id": "4611da91-1541-5564-93cc-d349700cf2a3",
+              "name": "webhookToken",
+              "value": "",
+              "type": "string"
             }
           ]
         },
@@ -92,7 +98,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        440,
+        660,
         340
       ],
       "retryOnFail": true,
@@ -128,7 +134,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        660,
+        880,
         340
       ]
     },
@@ -161,7 +167,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        900,
+        1120,
         320
       ]
     },
@@ -178,7 +184,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        1140,
+        1360,
         240
       ],
       "disabled": true
@@ -208,7 +214,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1380,
+        1600,
         240
       ],
       "retryOnFail": true,
@@ -240,7 +246,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1140,
+        1360,
         420
       ],
       "retryOnFail": true,
@@ -256,7 +262,54 @@
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
       "position": [
-        900,
+        1120,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "75f9b175-b1a2-5e92-8bc9-3c8cf4dc579f",
+              "leftValue": "={{ !$json.webhookToken || $json.headers['x-inboxflow-token'] === $json.webhookToken }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "83eaa8b2-c775-50a0-9003-014b96128ba7",
+      "name": "Webhook token OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "A call to this webhook had a missing or wrong X-InboxFlow-Token header. Nothing was done."
+      },
+      "id": "4dd32a90-048b-5284-985e-fe6e3f376c2a",
+      "name": "Refuse: wrong webhook token",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        660,
         540
       ]
     }
@@ -277,7 +330,7 @@
       "main": [
         [
           {
-            "node": "Fetch approved draft",
+            "node": "Webhook token OK?",
             "type": "main",
             "index": 0
           }
@@ -336,6 +389,24 @@
         [
           {
             "node": "Record Gmail send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook token OK?": {
+      "main": [
+        [
+          {
+            "node": "Fetch approved draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse: wrong webhook token",
             "type": "main",
             "index": 0
           }

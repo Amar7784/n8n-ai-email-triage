@@ -3,12 +3,14 @@
     python scripts/send_samples.py                       # via n8n (needs the workflow active)
     python scripts/send_samples.py --n8n http://localhost:5678
     python scripts/send_samples.py --only sample-012     # one email
+    python scripts/send_samples.py --token "$WEBHOOK_TOKEN"  # if the workflow's webhookToken is set
 
 Standard library only, so it runs without installing anything.
 """
 
 import argparse
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -17,8 +19,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def post(url: str, payload: dict) -> dict:
-    req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+def post(url: str, payload: dict, token: str = "") -> dict:
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["X-InboxFlow-Token"] = token
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers=headers)
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read() or b"{}")
 
@@ -28,6 +33,7 @@ def main() -> int:
     ap.add_argument("--n8n", default="http://localhost:5678", help="n8n base URL")
     ap.add_argument("--path", default="/webhook/inboxflow/inbound-email", help="webhook path (use /webhook-test/... while testing in the editor)")
     ap.add_argument("--only", help="send just this message_id")
+    ap.add_argument("--token", default=os.environ.get("WEBHOOK_TOKEN", ""), help="X-InboxFlow-Token value (default: $WEBHOOK_TOKEN)")
     args = ap.parse_args()
 
     emails = json.loads((ROOT / "data" / "sample_emails.json").read_text(encoding="utf-8"))["emails"]
@@ -38,7 +44,7 @@ def main() -> int:
     for e in emails:
         payload = {k: v for k, v in e.items() if k != "expected"}
         try:
-            res = post(url, payload)
+            res = post(url, payload, args.token)
         except urllib.error.HTTPError as err:
             print(f"  {e['message_id']}: HTTP {err.code} {err.read()[:200]!r}")
             continue
