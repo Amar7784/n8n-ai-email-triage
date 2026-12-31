@@ -5,7 +5,8 @@
 Checks: valid JSON and shape, unique node names and ids, every connection points at a real node,
 no unconnected nodes, every $('Node') reference exists, no credentials or secrets in the files,
 nodes that need accounts ship disabled, nothing in the triage flow can send mail, the Gmail send
-step is only reachable through the "Still approved?" check, webhook paths are unique, the error
+step is only reachable through the "Still approved?" check, every webhook passes a token check
+before it can call the service or Gmail, webhook paths are unique, the error
 workflow exists, and the built-in sample emails match data/sample_emails.json.
 """
 
@@ -38,6 +39,8 @@ SECRET_PATTERNS = [
     re.compile(r"AIza[0-9A-Za-z_-]{30,}"),  # Google API keys
     re.compile(r"Bearer\s+[A-Za-z0-9._-]{20,}"),
 ]
+TOKEN_HEADER = "x-inboxflow-token"
+CALLS_OUT = {"n8n-nodes-base.httpRequest", "n8n-nodes-base.gmail", "n8n-nodes-base.emailSend", "n8n-nodes-base.slack"}
 NODE_REF = re.compile(r"""\$\(\s*['"]([^'"]+)['"]\s*\)""")
 
 
@@ -126,6 +129,18 @@ def check_workflow(path: Path, workflow: dict) -> list[str]:
             url = n["parameters"].get("url", "")
             if "$('Settings')" not in url:
                 err(f"HTTP node '{n['name']}' should build its URL from the Settings node")
+
+    # A webhook is open to anyone who can reach n8n, so nothing may call out before the token check passes.
+    checks = {
+        n["name"]
+        for n in nodes
+        if n["type"] == "n8n-nodes-base.if" and any(TOKEN_HEADER in t for t in strings(n.get("parameters", {})))
+    }
+    for hook in (n for n in nodes if n["type"] == "n8n-nodes-base.webhook"):
+        after = reachable(workflow, hook["name"], blocked={(c, 0) for c in checks})
+        bad = sorted(n["name"] for n in nodes if n["name"] in after and n["type"] in CALLS_OUT)
+        if bad:
+            err(f"webhook '{hook['name']}' reaches {bad} without passing an {TOKEN_HEADER} check")
 
     triggers = [n for n in nodes if is_trigger(n)]
     if not triggers and workflow["nodes"]:

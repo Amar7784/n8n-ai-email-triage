@@ -159,7 +159,8 @@ def _hand_off(draft: dict, store: Store, settings: Settings) -> dict:
         "approved_by": draft["reviewed_by"],
     }
     try:
-        r = httpx.post(settings.send_webhook_url, json=payload, timeout=15)
+        headers = {"X-InboxFlow-Token": settings.webhook_token} if settings.webhook_token else {}
+        r = httpx.post(settings.send_webhook_url, json=payload, headers=headers, timeout=15)
         r.raise_for_status()
         draft = store.record_handoff(draft["id"], True, f"n8n answered {r.status_code}")
         return {"draft": draft, "handed_off": True}

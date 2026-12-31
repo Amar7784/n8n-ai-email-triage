@@ -103,3 +103,26 @@ def test_catches_unknown_error_workflow_and_duplicate_webhook(broken):
     errors = broken("inboxflow-send-approved.json", change)
     assert any("errorWorkflow 'missing'" in e for e in errors)
     assert any("webhook path 'inboxflow/inbound-email'" in e for e in errors)
+
+
+@pytest.mark.parametrize(
+    ("name", "hook", "first"),
+    [
+        ("inboxflow-triage.json", "Inbound email webhook", "Map webhook email"),
+        ("inboxflow-send-approved.json", "Settings", "Fetch approved draft"),
+    ],
+)
+def test_catches_webhook_without_token_check(broken, name, hook, first):
+    def change(wf):
+        wf["connections"][hook] = {"main": [[{"node": first, "type": "main", "index": 0}]]}
+
+    assert any("without passing an x-inboxflow-token check" in e for e in broken(name, change))
+
+
+def test_token_check_refuses_on_its_false_branch():
+    for name in ("inboxflow-triage.json", "inboxflow-send-approved.json"):
+        wf = json.loads((vw.WORKFLOW_DIR / name).read_text())
+        out = wf["connections"]["Webhook token OK?"]["main"]
+        assert node(wf, out[1][0]["node"])["type"] == "n8n-nodes-base.stopAndError"
+        expr = node(wf, "Webhook token OK?")["parameters"]["conditions"]["conditions"][0]["leftValue"]
+        assert "x-inboxflow-token" in expr and "!$json.webhookToken" in expr

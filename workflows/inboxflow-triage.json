@@ -4,7 +4,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## 1. Incoming email\nFour ways in, all mapped to one shape: **Webhook** (POST an email as JSON, e.g. with `scripts/send_samples.py`), **Manual run** with the made-up sample emails, and **Gmail** or **IMAP** for a real inbox. Those two stay disabled until you add a credential.",
+        "content": "## 1. Incoming email\nFour ways in, all mapped to one shape: **Webhook** (POST an email as JSON, e.g. with `scripts/send_samples.py`), **Manual run** with the made-up sample emails, and **Gmail** or **IMAP** for a real inbox. Those two stay disabled until you add a credential.\n\nIf **webhookToken** is set in **Webhook settings**, webhook calls must send the same value in an `X-InboxFlow-Token` header.",
         "height": 1000,
         "width": 940,
         "color": "5"
@@ -102,7 +102,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        240,
+        680,
         300
       ]
     },
@@ -763,6 +763,77 @@
         1480,
         820
       ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fe1d4904-44bb-5066-a1ee-08c61d984a9e",
+              "name": "webhookToken",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "915cb2eb-951f-5259-a190-1d6150b546b8",
+      "name": "Webhook settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ed4d9494-125e-57cb-8b32-eef4970a3f8c",
+              "leftValue": "={{ !$json.webhookToken || $json.headers['x-inboxflow-token'] === $json.webhookToken }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1ec58bdd-730c-5e0a-94d3-0477923eb1af",
+      "name": "Webhook token OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "A call to this webhook had a missing or wrong X-InboxFlow-Token header. Nothing was done."
+      },
+      "id": "c91cab51-fa69-589e-97de-533256bfab89",
+      "name": "Refuse: wrong webhook token",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        680,
+        140
+      ]
     }
   ],
   "connections": {
@@ -770,7 +841,7 @@
       "main": [
         [
           {
-            "node": "Map webhook email",
+            "node": "Webhook settings",
             "type": "main",
             "index": 0
           }
@@ -1002,6 +1073,35 @@
         [
           {
             "node": "Done: needs a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook settings": {
+      "main": [
+        [
+          {
+            "node": "Webhook token OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook token OK?": {
+      "main": [
+        [
+          {
+            "node": "Map webhook email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse: wrong webhook token",
             "type": "main",
             "index": 0
           }

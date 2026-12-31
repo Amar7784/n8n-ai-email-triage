@@ -64,8 +64,8 @@ def test_approve_without_send_webhook_keeps_it_approved(client, samples):
 def test_approve_with_edit_hands_off_to_n8n(client, samples, settings, monkeypatch):
     calls = []
 
-    def fake_post(url, json, timeout):
-        calls.append((url, json))
+    def fake_post(url, json, timeout, headers=None):
+        calls.append((url, json, headers))
         return httpx.Response(200, request=httpx.Request("POST", url))
 
     monkeypatch.setattr("app.main.httpx.post", fake_post)
@@ -76,9 +76,25 @@ def test_approve_with_edit_hands_off_to_n8n(client, samples, settings, monkeypat
     assert calls[0][1]["body"] == "Hi Tom, edited." and calls[0][1]["approved_by"] == "Jordan"
     assert r["draft"]["original_reply"].startswith("Hi Tom,") and r["draft"]["reply"] == "Hi Tom, edited."
 
+    assert calls[0][2] == {}
+
+
+def test_hand_off_sends_the_webhook_token(client, samples, settings, monkeypatch):
+    calls = []
+
+    def fake_post(url, json, timeout, headers=None):
+        calls.append(headers)
+        return httpx.Response(200, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr("app.main.httpx.post", fake_post)
+    update = {"send_webhook_url": "http://n8n/webhook/x", "webhook_token": "t" * 32}
+    app.dependency_overrides[get_settings] = lambda: settings.model_copy(update=update)
+    d = triage_and_queue(client, first(samples, "sample-002")).json()["draft"]
+    assert client.post(f"/api/drafts/{d['id']}/approve", json={"reviewer": "Jordan"}).json()["handed_off"] is True
+    assert calls == [{"X-InboxFlow-Token": "t" * 32}]
 
 def test_failed_hand_off_is_recorded_and_can_be_retried(client, samples, settings, monkeypatch):
-    def down(url, json, timeout):
+    def down(url, json, timeout, headers=None):
         raise httpx.ConnectError("refused")
 
     monkeypatch.setattr("app.main.httpx.post", down)
@@ -86,7 +102,7 @@ def test_failed_hand_off_is_recorded_and_can_be_retried(client, samples, setting
     d = triage_and_queue(client, first(samples, "sample-004")).json()["draft"]
     r = client.post(f"/api/drafts/{d['id']}/approve", json={"reviewer": "Jordan"}).json()
     assert r["handed_off"] is False and r["draft"]["send_error"] == "ConnectError"
-    monkeypatch.setattr("app.main.httpx.post", lambda url, json, timeout: httpx.Response(200, request=httpx.Request("POST", url)))
+    monkeypatch.setattr("app.main.httpx.post", lambda url, json, timeout, headers=None: httpx.Response(200, request=httpx.Request("POST", url)))
     assert client.post(f"/api/drafts/{d['id']}/send").json()["handed_off"] is True
 
 

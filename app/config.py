@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # When a reviewer approves a draft, the service POSTs it here: the n8n "Send approved reply" webhook.
     # Empty means approved drafts just wait in the queue as "approved".
     send_webhook_url: str = ""
+    # Shared secret sent as X-InboxFlow-Token on that call. Put the same value in the send workflow's
+    # webhookToken (and in the triage workflow's, for whoever posts inbound email). Empty means no header.
+    webhook_token: str = ""
 
     # Where the queue, alerts and outbox are kept between restarts.
     state_file: Path = ROOT / "data" / "state" / "inboxflow.json"
